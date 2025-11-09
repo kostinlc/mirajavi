@@ -1,0 +1,21 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  /* Fondo más claro para modo light */
+  background-color: #FFFFFF;
+  color: #111827;
+}
+
+/* Respetar darkMode='class' de Tailwind: usar la clase .dark */
+.dark body {
+  /* Tetsu-Kon Blue como fondo oscuro */
+  background-color: #17184B;
+  color: #F0EEE9;
+}
