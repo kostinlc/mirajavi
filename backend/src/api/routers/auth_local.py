@@ -14,6 +14,15 @@ from ...core.config import settings
 from ...core.logging import request_log
 from ...core.security import create_access_token, validate_email_domain
 from ..deps import get_current_user, require_company
+from ...db.session import get_session
+from sqlalchemy.orm import Session
+from ...domain.repositories.user_repo import (
+    get_user_by_company_email,
+    get_users_by_email,
+    get_user_by_id_company,
+    create_user,
+    update_last_login,
+)
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -39,6 +48,12 @@ class User:
 COMPANIES: Dict[str, Company] = {}
 # Unique by (company_id, email)
 USERS: Dict[tuple[str, str], User] = {}
+
+
+def _use_db() -> bool:
+    # Usa DB si SUPABASE_DB_URI o un DATABASE_URL no-sqlite está configurado
+    url = (settings.SUPABASE_DB_URI or settings.DATABASE_URL or "").lower()
+    return bool(url) and not url.startswith("sqlite")
 
 
 # --- Schemas ---
@@ -89,7 +104,7 @@ def _get_user(company_id: str, email: str) -> Optional[User]:
 
 
 @router.post("/sign-up")
-def sign_up(body: SignUpBody, request: Request):
+def sign_up(body: SignUpBody, request: Request, session: Session = Depends(get_session)):
     # Determine company
     if body.company_id:
         company = COMPANIES.get(body.company_id)
@@ -111,18 +126,31 @@ def sign_up(body: SignUpBody, request: Request):
         raise HTTPException(status_code=400, detail="email domain not allowed")
 
     # Validate unique email per company
-    if _get_user(company_id, body.email):
-        raise HTTPException(status_code=400, detail="email already exists for this company")
-
-    user = User(
-        id=str(uuid.uuid4()),
-        email=body.email,
-        full_name=body.full_name,
-        company_id=company_id,
-        role=role,
-        password_hash=_hash_password(body.password),
-    )
-    USERS[(company_id, body.email)] = user
+    if _use_db():
+        if get_user_by_company_email(session, company_id, str(body.email)):
+            raise HTTPException(status_code=400, detail="email already exists for this company")
+        user_id = str(uuid.uuid4())
+        user = create_user(
+            session,
+            id=user_id,
+            email=str(body.email),
+            full_name=body.full_name,
+            company_id=company_id,
+            role=role,
+            password_hash=_hash_password(body.password),
+        )
+    else:
+        if _get_user(company_id, body.email):
+            raise HTTPException(status_code=400, detail="email already exists for this company")
+        user = User(
+            id=str(uuid.uuid4()),
+            email=body.email,
+            full_name=body.full_name,
+            company_id=company_id,
+            role=role,
+            password_hash=_hash_password(body.password),
+        )
+        USERS[(company_id, body.email)] = user
 
     request_log(
         "auth_sign_up",
@@ -140,25 +168,37 @@ def sign_up(body: SignUpBody, request: Request):
 
 
 @router.post("/sign-in")
-def sign_in(body: SignInBody, request: Request):
+def sign_in(body: SignInBody, request: Request, session: Session = Depends(get_session)):
     # Try to resolve company_id if not provided
     company_id = body.company_id
     if not company_id:
         # Find unique user across companies
-        candidates = [u for (cid, email), u in USERS.items() if email == body.email]
+        if _use_db():
+            candidates = get_users_by_email(session, str(body.email))
+        else:
+            candidates = [u for (cid, email), u in USERS.items() if email == body.email]
         if len(candidates) == 0:
             raise HTTPException(status_code=401, detail="invalid credentials")
         if len(candidates) > 1:
             raise HTTPException(status_code=400, detail="company_id required when email exists in multiple companies")
         user = candidates[0]
     else:
-        user = _get_user(company_id, body.email)
+        if _use_db():
+            user = get_user_by_company_email(session, company_id, str(body.email))
+        else:
+            user = _get_user(company_id, body.email)
         if not user:
             raise HTTPException(status_code=401, detail="invalid credentials")
 
     if not _verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="invalid credentials")
 
+    if _use_db():
+        try:
+            update_last_login(session, user)
+        except Exception:
+            # No bloquear el login si no se puede actualizar auditoría
+            pass
     token = create_access_token({"sub": user.id, "company_id": user.company_id, "role": user.role})
     request_log("auth_sign_in", method="POST", path="/auth/sign-in", company_id=user.company_id, user_id=user.id, email=user.email)
     return TokenResponse(access_token=token)
@@ -170,7 +210,7 @@ def sign_out(request: Request):
     return {"ok": True}
 
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)) -> User:
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme), session: Session = Depends(get_session)) -> User:
     if not credentials or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="unauthorized")
     token = credentials.credentials
@@ -181,10 +221,16 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_
     sub = str(payload.get("sub"))
     company_id = str(payload.get("company_id"))
     # find user
-    for u in USERS.values():
-        if u.id == sub and u.company_id == company_id:
-            return u
-    raise HTTPException(status_code=401, detail="user not found")
+    if _use_db():
+        u = get_user_by_id_company(session, sub, company_id)
+        if not u:
+            raise HTTPException(status_code=401, detail="user not found")
+        return u
+    else:
+        for u in USERS.values():
+            if u.id == sub and u.company_id == company_id:
+                return u
+        raise HTTPException(status_code=401, detail="user not found")
 
 
 @router.get("/me")

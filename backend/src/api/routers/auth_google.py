@@ -5,13 +5,20 @@ from typing import Any, Dict, Tuple
 from urllib.parse import urlencode, urlparse
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.responses import RedirectResponse
 from jose import jwt
 
 from ...core.config import settings
 from ...core.logging import request_log
 from ...core.security import create_access_token, validate_email_domain
+from ...db.session import get_session
+from sqlalchemy.orm import Session
+from ...domain.repositories.user_repo import (
+    get_users_by_email,
+    get_user_by_company_email,
+    create_user,
+)
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -43,6 +50,11 @@ def _redirect_uri(request: Request) -> str:
         return settings.GOOGLE_REDIRECT_URI
     base = f"{request.url.scheme}://{request.url.netloc}"
     return f"{base}/auth/google/callback"
+
+
+def _use_db() -> bool:
+    url = (settings.SUPABASE_DB_URI or settings.DATABASE_URL or "").lower()
+    return bool(url) and not url.startswith("sqlite")
 
 
 @router.get("/google/start")
@@ -117,7 +129,7 @@ def google_start(request: Request, mode: str | None = None):
 
 
 @router.get("/google/callback")
-async def google_callback(request: Request, code: str | None = None, state: str | None = None):
+async def google_callback(request: Request, code: str | None = None, state: str | None = None, session: Session = Depends(get_session)):
     if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
         raise HTTPException(status_code=500, detail="Google OAuth not fully configured")
 
@@ -198,11 +210,14 @@ async def google_callback(request: Request, code: str | None = None, state: str 
     if not validate_email_domain(email):
         raise HTTPException(status_code=400, detail="email domain not allowed")
 
-    # Crear/actualizar usuario e integración (usar in-memory de auth_local)
+    # Crear/actualizar usuario e integración (DB si disponible, sino in-memory)
     from .auth_local import USERS, COMPANIES, User, Company
 
     # Buscar usuario por email
-    candidates = [u for (cid, e), u in USERS.items() if e == email]
+    if _use_db():
+        candidates = get_users_by_email(session, email)
+    else:
+        candidates = [u for (cid, e), u in USERS.items() if e == email]
     if len(candidates) == 1:
         user = candidates[0]
         role = user.role
@@ -219,15 +234,27 @@ async def google_callback(request: Request, code: str | None = None, state: str 
         COMPANIES[company_id] = company
 
         role = "admin"
-        user = User(
-            id=str(uuid.uuid4()),
-            email=email,
-            full_name=full_name or email.split("@", 1)[0],
-            company_id=company_id,
-            role=role,
-            password_hash=b"",
-        )
-        USERS[(company_id, email)] = user
+        if _use_db():
+            user_id = str(uuid.uuid4())
+            user = create_user(
+                session,
+                id=user_id,
+                email=email,
+                full_name=full_name or email.split("@", 1)[0],
+                company_id=company_id,
+                role=role,
+                password_hash=b"",
+            )
+        else:
+            user = User(
+                id=str(uuid.uuid4()),
+                email=email,
+                full_name=full_name or email.split("@", 1)[0],
+                company_id=company_id,
+                role=role,
+                password_hash=b"",
+            )
+            USERS[(company_id, email)] = user
 
     # Actualizar/crear cuenta de integración
     ia_key = ("google", (sub or email))
