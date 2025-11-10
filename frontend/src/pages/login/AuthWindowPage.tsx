@@ -64,7 +64,8 @@ export const AuthWindowPage: React.FC = () => {
   }
 
   const goGoogle = () => {
-    const target = `${baseUrl ?? ''}/auth/google/start?mode=full`
+    // Usar scopes mínimos para login; permisos completos se solicitan desde Integraciones
+    const target = `${baseUrl ?? ''}/auth/google/start`
     window.location.replace(target)
   }
 
