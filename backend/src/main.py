@@ -13,6 +13,8 @@ from .api.routers.signals import router as signals_router
 from .api.routers.integrations import router as integrations_router
 from .api.routers.crm import router as crm_router
 from .api.routers.ai import router as ai_router
+from .api.routers.hubspot import router as hubspot_router
+from .api.routers.calendar import router as calendar_router
 from .core.config import settings
 from .core.logging import configure_logging, request_log
 
@@ -48,8 +50,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.allowed_origins_list(),
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_methods=["*"],
+        allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )
 
@@ -134,6 +136,8 @@ def create_app() -> FastAPI:
     app.include_router(integrations_router)
     app.include_router(crm_router)
     app.include_router(ai_router)
+    app.include_router(hubspot_router)
+    app.include_router(calendar_router)
     # Cargar router de settings de forma opcional para evitar fallos de import (pydantic v2)
     try:
         from .api.routers.settings import router as settings_router  # type: ignore

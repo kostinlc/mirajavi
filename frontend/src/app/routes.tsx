@@ -12,6 +12,8 @@ import { ProjectPage } from '../pages/crm/ProjectPage'
 import { TasksPage } from '../pages/crm/TasksPage'
 import { SettingsPage } from '../pages/settings/SettingsPage'
 import { AccountPage } from '../pages/account/AccountPage'
+import { LeadsPage } from '../pages/Leads'
+import DevHubspot from '../pages/dev-hubspot'
 
 const Signup: React.FC = () => <SignUpPage />
 
@@ -20,6 +22,8 @@ export const PublicRoutes = {
   Signup,
   AuthCallback: AuthCallbackPage,
   AuthWindow: AuthWindowPage,
+  Leads: LeadsPage,
+  DevHubspot,
 }
 
 export const ProtectedRoutes = {

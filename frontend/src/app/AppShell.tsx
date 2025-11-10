@@ -131,11 +131,7 @@ export const AppShell: React.FC = () => {
                 </div>
               )}
             </div>
-            {!token ? (
-              <Link to="/login">
-                <Button>{t('login')}</Button>
-              </Link>
-            ) : null}
+            {/* Login eliminado: acceso directo al dashboard */}
           </div>
         </header>
         <main className="p-4 flex-1 overflow-auto">

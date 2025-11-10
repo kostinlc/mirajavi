@@ -22,7 +22,7 @@ class AppSettings(BaseSettings):
     # Frontend / CORS
     FRONTEND_URL: str = Field(default="http://localhost:5173")
     ALLOWED_ORIGINS: str = Field(
-        default="http://localhost:5173",
+        default="https://mindlytics.vercel.app,http://localhost:5173,http://localhost:4173",
         description="Lista separada por comas de orígenes permitidos",
     )
 
@@ -45,6 +45,7 @@ class AppSettings(BaseSettings):
     GOOGLE_CLIENT_SECRET: str = Field(default="")
     GOOGLE_REDIRECT_URI: str = Field(default="")
     OPENAI_API_KEY: str = Field(default="")
+    HUBSPOT_TOKEN: str = Field(default="")
     AI_PROVIDER: str = Field(default="openai")
     AI_CHEAP_MODEL: str = Field(default="gpt-4o-mini")
     AI_PREMIUM_MODEL: str = Field(default="gpt-4o")

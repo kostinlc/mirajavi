@@ -25,12 +25,15 @@ import {
   type SecuritySettings,
 } from './api'
 import { queryKeys } from '../../lib/queryKeys'
+import { useSessionStore } from '../../store/session'
 
 export function useGeneralSettings() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<GeneralSettings, Error>({
     queryKey: [...queryKeys.settings.general],
     queryFn: getGeneralSettings,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 
@@ -45,10 +48,12 @@ export function useUpdateGeneralSettings() {
 }
 
 export function useGoogleStatus() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<GoogleStatus, Error>({
     queryKey: [...queryKeys.integrations.google.status],
     queryFn: getGoogleStatus,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 
@@ -73,10 +78,12 @@ export function useDisconnectGoogle() {
 }
 
 export function useCrmSettings() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<CrmSettings, Error>({
     queryKey: [...queryKeys.settings.crm],
     queryFn: getCrmSettings,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 
@@ -91,10 +98,12 @@ export function useUpdateCrmSettings() {
 }
 
 export function useAiSettings() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<AiSettings, Error>({
     queryKey: [...queryKeys.settings.ai],
     queryFn: getAiSettings,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 
@@ -109,18 +118,22 @@ export function useUpdateAiSettings() {
 }
 
 export function useBudgets() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<Budgets, Error>({
     queryKey: [...queryKeys.limits.budgets],
     queryFn: getBudgets,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 
 export function useNotificationsSettings() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<NotificationsSettings, Error>({
     queryKey: [...queryKeys.settings.notifications],
     queryFn: getNotificationsSettings,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 
@@ -135,10 +148,12 @@ export function useUpdateNotificationsSettings() {
 }
 
 export function useSecuritySettings() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<SecuritySettings, Error>({
     queryKey: [...queryKeys.settings.security],
     queryFn: getSecuritySettings,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 

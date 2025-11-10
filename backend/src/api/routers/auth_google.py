@@ -59,7 +59,13 @@ def _use_db() -> bool:
 
 @router.get("/google/start")
 def google_start(request: Request, mode: str | None = None):
-    if not settings.GOOGLE_CLIENT_ID:
+    # Detectar modo stub antes de validar credenciales
+    try:
+        stub_mode = (str(settings.APP_ENV).lower() == "development") and ((mode or "").lower() in {"stub", "dev"})
+    except Exception:
+        stub_mode = False
+
+    if not settings.GOOGLE_CLIENT_ID and not stub_mode:
         raise HTTPException(status_code=500, detail="GOOGLE_CLIENT_ID not configured")
 
     # Asegurar consistencia de host entre start y callback
@@ -79,6 +85,29 @@ def google_start(request: Request, mode: str | None = None):
         return RedirectResponse(url=swap_url, status_code=307)
 
     state = uuid.uuid4().hex
+
+    # Dev stub mode: atajo para probar redirección y callback sin llamar a Google
+    if stub_mode:
+        secure = settings.FRONTEND_URL.startswith("https://")
+        stub_resp = RedirectResponse(url=f"{cb}?code=fake-code&state={state}", status_code=302)
+        stub_resp.set_cookie(
+            "oauth_state",
+            state,
+            max_age=600,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+            path="/",
+        )
+        request_log(
+            "auth_google_start_stub",
+            method="GET",
+            path="/auth/google/start",
+            client_host=_normalize_host(request.client.host if request.client else None),
+            state=state,
+            mode="stub",
+        )
+        return stub_resp
 
     # Selección de scopes según modo:
     # - modo normal: mínimos para login rápido
@@ -130,7 +159,13 @@ def google_start(request: Request, mode: str | None = None):
 
 @router.get("/google/callback")
 async def google_callback(request: Request, code: str | None = None, state: str | None = None, session: Session = Depends(get_session)):
-    if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+    # Permitir flujo stub en desarrollo sin requerir credenciales reales
+    try:
+        stub_flow = (str(settings.APP_ENV).lower() == "development") and (code == "fake-code")
+    except Exception:
+        stub_flow = False
+
+    if not stub_flow and (not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET):
         raise HTTPException(status_code=500, detail="Google OAuth not fully configured")
 
     cookie_state = request.cookies.get("oauth_state")
@@ -147,7 +182,7 @@ async def google_callback(request: Request, code: str | None = None, state: str 
     if not code:
         raise HTTPException(status_code=400, detail="missing code")
 
-    # Intercambiar el código por tokens
+    # Intercambiar el código por tokens (o stub en dev)
     token_endpoint = "https://oauth2.googleapis.com/token"
     data = {
         "code": code,
@@ -157,50 +192,59 @@ async def google_callback(request: Request, code: str | None = None, state: str 
         "grant_type": "authorization_code",
     }
 
-    async with httpx.AsyncClient(timeout=10) as client:
-        token_resp = await client.post(token_endpoint, data=data)
-        if token_resp.status_code != 200:
-            request_log(
-                "auth_google_token_exchange_failed",
-                status_code=token_resp.status_code,
-                body=token_resp.text,
-            )
-            raise HTTPException(status_code=401, detail="google token exchange failed")
-        token_data = token_resp.json()
+    if not stub_flow:
+        async with httpx.AsyncClient(timeout=10) as client:
+            token_resp = await client.post(token_endpoint, data=data)
+            if token_resp.status_code != 200:
+                request_log(
+                    "auth_google_token_exchange_failed",
+                    status_code=token_resp.status_code,
+                    body=token_resp.text,
+                )
+                raise HTTPException(status_code=401, detail="google token exchange failed")
+            token_data = token_resp.json()
+    else:
+        token_data = {"access_token": "fake-access-token", "id_token": None, "refresh_token": None, "expires_in": 3600}
 
     id_token = token_data.get("id_token")
     access_token = token_data.get("access_token")
     refresh_token = token_data.get("refresh_token")
     expires_in = token_data.get("expires_in")
 
-    # Obtener información del usuario
+    # Obtener información del usuario (o stub en dev)
     email = None
     full_name = ""
     sub = None
     hd = None
 
-    if id_token:
-        try:
-            payload = jwt.get_unverified_claims(id_token)
-            email = payload.get("email")
-            full_name = payload.get("name") or payload.get("given_name") or ""
-            sub = payload.get("sub")
-            hd = payload.get("hd")
-        except Exception:
-            pass
+    if stub_flow:
+        email = "stub@example.com"
+        full_name = "Stub User"
+        sub = "google-sub-1"
+        hd = "example.com"
+    else:
+        if id_token:
+            try:
+                payload = jwt.get_unverified_claims(id_token)
+                email = payload.get("email")
+                full_name = payload.get("name") or payload.get("given_name") or ""
+                sub = payload.get("sub")
+                hd = payload.get("hd")
+            except Exception:
+                pass
 
-    if not email and access_token:
-        async with httpx.AsyncClient(timeout=10) as client:
-            ui_resp = await client.get(
-                "https://openidconnect.googleapis.com/v1/userinfo",
-                headers={"Authorization": f"Bearer {access_token}"},
-            )
-            if ui_resp.status_code == 200:
-                ui = ui_resp.json()
-                email = ui.get("email")
-                full_name = ui.get("name") or ""
-                sub = ui.get("sub")
-                hd = ui.get("hd")
+        if not email and access_token:
+            async with httpx.AsyncClient(timeout=10) as client:
+                ui_resp = await client.get(
+                    "https://openidconnect.googleapis.com/v1/userinfo",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                if ui_resp.status_code == 200:
+                    ui = ui_resp.json()
+                    email = ui.get("email")
+                    full_name = ui.get("name") or ""
+                    sub = ui.get("sub")
+                    hd = ui.get("hd")
 
     if not email:
         request_log("auth_google_userinfo_missing")

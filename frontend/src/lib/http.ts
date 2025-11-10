@@ -1,7 +1,13 @@
 import { useSessionStore } from '../store/session'
 import { emitToast } from './toastBus'
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined
+// Base URL con detección de entorno local para evitar fallas de red hacia Render durante preview/dev
+const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined
+const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+const defaultProdBase = 'https://mindlytics-prod.onrender.com'
+const localBase = 'http://localhost:8000'
+// Si estamos en localhost y la env apunta a Render, preferir backend local.
+const baseUrl = envBase ? (isLocalhost && /onrender\.com/.test(envBase) ? localBase : envBase) : (isLocalhost ? localBase : defaultProdBase)
 
 export async function apiFetch(path: string, init: RequestInit = {}) {
   const token = useSessionStore.getState().token

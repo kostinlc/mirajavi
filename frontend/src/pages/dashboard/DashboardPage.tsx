@@ -15,6 +15,8 @@ import { signOut } from '../../features/auth/api'
 import { useSessionStore } from '../../store/session'
 import { useToast } from '../../components/ui/use-toast'
 import { useLanguage } from '../../providers/LanguageProvider'
+import { HubspotCard } from '../../components/HubspotCard'
+import { CRMWindow } from '../../components/CRMWindow'
 
 export const DashboardPage: React.FC = () => {
   const me = useMe()
@@ -158,7 +160,14 @@ export const DashboardPage: React.FC = () => {
       {/* Grid de tarjetas con estética colorida y clara */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         {/* Perfil eliminado según solicitud */}
-
+        {/* HubSpot resumen */}
+        <div className="col-span-1 md:col-span-2 xl:col-span-3">
+          <HubspotCard />
+        </div>
+        {/* Ventana CRM */}
+        <div className="col-span-1 md:col-span-2 xl:col-span-3">
+          <CRMWindow />
+        </div>
         {/* Calendario mensual navegable y conectado a Google Calendar (movido al inicio) */}
         <StatCard title={t('calendar')} color={colorFor(t('calendar'))} action={<a className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-richblack text-white" href="/signals/calendar" aria-label={t('open_calendar')}><ExternalLink className="h-3 w-3" /></a>}>
           <div className="text-sm">

@@ -11,15 +11,13 @@ export const AppRouter: React.FC = () => {
       <Route path="/signup" element={<PublicRoutes.Signup />} />
       <Route path="/auth/callback" element={<PublicRoutes.AuthCallback />} />
       <Route path="/auth/window" element={<PublicRoutes.AuthWindow />} />
+      <Route path="/leads" element={<PublicRoutes.Leads />} />
+      <Route path="/dev-hubspot" element={<PublicRoutes.DevHubspot />} />
 
       {/* Protected with Guard */}
       <Route
         path="/dashboard"
-        element={
-          <Guard>
-            <ProtectedRoutes.Dashboard />
-          </Guard>
-        }
+        element={<ProtectedRoutes.Dashboard />}
       />
       <Route
         path="/chat"
@@ -86,8 +84,8 @@ export const AppRouter: React.FC = () => {
         }
       />
 
-      {/* Default: primero login */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      {/* Default: dashboard directo */}
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<div>Not Found</div>} />
     </Routes>
   )

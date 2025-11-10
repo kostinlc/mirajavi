@@ -2,12 +2,15 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { getAiMetrics, postChat, type AiMetrics, type ChatBody, type ChatResponse } from './api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useToast } from '../../components/ui/use-toast'
+import { useSessionStore } from '../../store/session'
 
 export function useAiMetrics() {
+  const token = useSessionStore((s) => s.token)
   return useQuery<AiMetrics, Error>({
     queryKey: queryKeys.ai.metrics,
     queryFn: getAiMetrics,
     staleTime: 60_000,
+    enabled: !!token,
   })
 }
 

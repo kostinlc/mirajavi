@@ -45,14 +45,14 @@ const colorMap: Record<NonNullable<StatCardProps['color']>, string> = {
 export const StatCard: React.FC<StatCardProps> = ({ title, color = 'blue', children, action }) => {
   return (
     <div
-      className={`rounded-xl border p-4 shadow-sm ${colorMap[color]} min-h-[140px] flex flex-col`}
+      className={`rounded-xl border p-3 shadow-sm ${colorMap[color]} min-h-[110px] flex flex-col`}
       aria-label={title}
     >
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+      <div className="flex items-center justify-between mb-1">
+        <h3 className="text-xs font-semibold">{title}</h3>
         {action ? <div>{action}</div> : null}
       </div>
-      <div className="flex-1 text-sm opacity-90">{children}</div>
+      <div className="flex-1 text-xs opacity-90">{children}</div>
     </div>
   )
 }

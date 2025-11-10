@@ -46,3 +46,18 @@ build/
 
 # Coverage reports
 coverage/
+
+# Local databases and temp data
+backend/db.sqlite3
+*.out
+*.log
+frontend/frontend_dev.log
+backend/backend_setup.log
+
+# Setup scripts outputs
+setup.sh
+
+# Alembic compiled artifacts (versions are code, keep them)
+# (no extra ignores needed here)
+
+# Vite build cache and artifacts are already covered by dist/
