@@ -9,6 +9,9 @@
 .env
 .env.*
 *.env
+!
+# Allow committing production env only for frontend Vite build on Vercel
+!frontend/.env.production
 
 # Python
 __pycache__/
